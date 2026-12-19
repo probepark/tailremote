@@ -37,7 +37,8 @@ typedef void (*tr_packet_cb)(const tr_encoded_pkt_t *pkt, void *userdata);
 
 typedef struct tr_encoder tr_encoder_t;
 
-/* Create hardware encoder (auto-selects NVENC on NVIDIA, VA-API on Intel/AMD). */
+/* Create encoder (auto-selects NVENC on NVIDIA, VA-API on Intel/AMD, then the
+ * optional libx264 software H.264 fallback when built with TAILREMOTE_HAS_X264). */
 tr_encoder_t *tr_encoder_create(const tr_encoder_cfg_t *cfg,
                                 tr_packet_cb on_pkt, void *userdata);
 
@@ -54,7 +55,7 @@ const char *tr_encoder_backend_name(const tr_encoder_t *enc);
 bool tr_encoder_supports_hevc(void);
 
 typedef struct {
-    const char *backend; /* "nvenc", "vaapi", or "none" */
+    const char *backend; /* "nvenc", "vaapi", "x264", or "none" */
     bool h264;
     bool hevc;
     char vendor[64];

@@ -4,6 +4,13 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+/* Arch Linux package architecture of this build (manifest key + asset name). */
+#if defined(__aarch64__)
+#define TR_UPDATE_PKG_ARCH "aarch64"
+#else
+#define TR_UPDATE_PKG_ARCH "x86_64"
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif

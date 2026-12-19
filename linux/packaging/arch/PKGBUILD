@@ -6,12 +6,13 @@ arch=('x86_64' 'aarch64')
 url="https://github.com/LewisOrton/tailremote"
 license=('AGPL-3.0-only')
 depends=('wayland' 'libpipewire' 'wl-clipboard' 'curl' 'openssl')
-makedepends=('cmake' 'ninja' 'gcc' 'pkgconf' 'wayland-protocols' 'python' 'nodejs')
+makedepends=('cmake' 'ninja' 'gcc' 'pkgconf' 'wayland-protocols' 'python' 'nodejs' 'x264')
 optdepends=(
     'hyprland: Wayland desktop capture and input integration'
     'libnotify: desktop notifications via notify-send'
     'waybar: Omarchy status bar module'
     'tailscale: Tailnet HTTPS access'
+    'x264: software H.264 fallback when no NVENC/VA-API encoder (e.g. Asahi / aarch64)'
 )
 install=tailremote.install
 options=('!debug')

@@ -371,7 +371,7 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed \
             cmake ninja pkgconf wayland wayland-protocols libpipewire wl-clipboard \
-            curl openssl bzip2 tar zstd python nodejs npm
+            curl openssl bzip2 tar zstd python nodejs npm x264
           npm install --prefix /opt/tailremote-esbuild --no-save --ignore-scripts "esbuild@${ESBUILD_VERSION}"
           ESBUILD_BIN="/opt/tailremote-esbuild/node_modules/@esbuild/linux-x64/bin/esbuild"
           [[ -x "$ESBUILD_BIN" ]] || { echo "::error::Pinned esbuild binary not found at $ESBUILD_BIN"; exit 1; }
@@ -403,9 +403,54 @@ jobs:
           path: dist/tailremote-*.pkg.tar.zst
           if-no-files-found: error
 
+  build-linux-arch-aarch64:
+    if: needs.meta.outputs.signing_policy == 'release-signing'
+    needs: meta
+    runs-on: ubuntu-24.04-arm
+    # archlinux:base-devel is x86_64-only; Arch Linux ARM base-devel image.
+    container: menci/archlinuxarm:base-devel
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install Arch build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            cmake ninja pkgconf wayland wayland-protocols libpipewire wl-clipboard \
+            curl openssl bzip2 tar zstd python nodejs npm x264
+          npm install --prefix /opt/tailremote-esbuild --no-save --ignore-scripts "esbuild@${ESBUILD_VERSION}"
+          ESBUILD_BIN="/opt/tailremote-esbuild/node_modules/@esbuild/linux-arm64/bin/esbuild"
+          [[ -x "$ESBUILD_BIN" ]] || { echo "::error::Pinned esbuild binary not found at $ESBUILD_BIN"; exit 1; }
+          ACTUAL_VER="$("$ESBUILD_BIN" --version)"
+          [[ "$ACTUAL_VER" == "$ESBUILD_VERSION" ]] || { echo "::error::Expected esbuild ${ESBUILD_VERSION}, got ${ACTUAL_VER}"; exit 1; }
+          chmod -R a+rX /opt/tailremote-esbuild
+          echo "ESBUILD_PATH=$ESBUILD_BIN" >> "$GITHUB_ENV"
+
+      - name: Build Arch package
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          PKGVER="${VERSION//-/_}"
+          useradd -m builder
+          WORK_DIR="/tmp/tailremote-arch-pkg"
+          mkdir -p "$WORK_DIR" dist
+          cp linux/packaging/arch/PKGBUILD linux/packaging/arch/tailremote.install "$WORK_DIR/"
+          sed -i "s/^pkgver=.*/pkgver=${PKGVER}/" "$WORK_DIR/PKGBUILD"
+          chown -R builder:builder "$WORK_DIR"
+          chmod -R a+rX "$PWD"
+          echo 'COMPRESSZST=(zstd -c -T0 -19 -)' >> /etc/makepkg.conf
+          su - builder -c "cd '$WORK_DIR' && TAILREMOTE_SRC_DIR='$PWD' ESBUILD_PATH='$ESBUILD_PATH' ESBUILD_VERSION='$ESBUILD_VERSION' makepkg -f --noconfirm"
+          cp "$WORK_DIR"/tailremote-*.pkg.tar.zst dist/
+          ls -lh dist/
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: linux-arch-aarch64
+          path: dist/tailremote-*.pkg.tar.zst
+          if-no-files-found: error
+
   publish:
     if: needs.meta.outputs.signing_policy == 'release-signing'
-    needs: [meta, build-macos, build-windows, build-linux-arch]
+    needs: [meta, build-macos, build-windows, build-linux-arch, build-linux-arch-aarch64]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -433,6 +478,12 @@ jobs:
           name: linux-arch-x86_64
           path: release-artifacts
 
+      - name: Download final Linux Arch aarch64 artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: linux-arch-aarch64
+          path: release-artifacts
+
       - name: Prepare unversioned latest aliases and SHA-256 checksums
         run: |
           mkdir -p latest-aliases
@@ -443,9 +494,11 @@ jobs:
           [[ -f "release-artifacts/TailRemote-${V}-windows-x64-setup.exe" ]] && cp "release-artifacts/TailRemote-${V}-windows-x64-setup.exe" "latest-aliases/TailRemote-windows-x64-setup.exe"
           [[ -f "release-artifacts/TailRemote-${V}-windows-x64.zip" ]] && cp "release-artifacts/TailRemote-${V}-windows-x64.zip" "latest-aliases/TailRemote-windows-x64.zip"
           shopt -s nullglob
-          for pkg in release-artifacts/tailremote-*.pkg.tar.zst; do
-            cp "$pkg" "latest-aliases/tailremote-x86_64.pkg.tar.zst"
-            break
+          for arch in x86_64 aarch64; do
+            for pkg in release-artifacts/tailremote-*-"${arch}".pkg.tar.zst; do
+              cp "$pkg" "latest-aliases/tailremote-${arch}.pkg.tar.zst"
+              break
+            done
           done
           (cd release-artifacts && shopt -s nullglob && sha256sum TailRemote-* tailremote-*.pkg.tar.zst > SHA256SUMS.txt)
           (cd latest-aliases && shopt -s nullglob && for f in TailRemote-* tailremote-*; do sha256sum "$f" > "${f}.sha256"; done)

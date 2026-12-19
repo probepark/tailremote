@@ -223,7 +223,7 @@ bool tr_update_parse_manifest(const char *json, size_t json_len,
 
     const tr_jv_t *platforms = tr_jv_get(root, "platforms");
     const tr_jv_t *linux_plat = tr_jv_is_obj(platforms)
-                                    ? tr_jv_get(platforms, "linux-arch-x86_64")
+                                    ? tr_jv_get(platforms, "linux-arch-" TR_UPDATE_PKG_ARCH)
                                     : NULL;
 
     const char *raw_ver = NULL;
@@ -293,7 +293,7 @@ bool tr_update_format_command(const char *latest_version, const char *pkg_url,
         snprintf(url_buf, sizeof(url_buf), "%s", pkg_url);
     } else {
         snprintf(url_buf, sizeof(url_buf),
-                 "https://github.com/LewisOrton/tailremote/releases/download/v%s/tailremote-%s-1-x86_64.pkg.tar.zst",
+                 "https://github.com/LewisOrton/tailremote/releases/download/v%s/tailremote-%s-1-" TR_UPDATE_PKG_ARCH ".pkg.tar.zst",
                  norm_ver, norm_ver);
     }
 

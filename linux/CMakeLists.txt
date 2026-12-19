@@ -17,6 +17,8 @@ pkg_check_modules(WAYLAND_PROTOCOLS REQUIRED wayland-protocols)
 pkg_get_variable(WAYLAND_PROTOCOLS_DIR wayland-protocols pkgdatadir)
 find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
 pkg_check_modules(PIPEWIRE QUIET IMPORTED_TARGET libpipewire-0.3)
+# Header only: libx264 is dlopen()ed at runtime, never linked.
+pkg_check_modules(X264 QUIET x264)
 
 set(TR_WL_GENERATED_HDRS "")
 set(TR_WL_GENERATED_SRCS "")
@@ -192,6 +194,11 @@ if(PIPEWIRE_FOUND)
   target_compile_definitions(tailremote PRIVATE TAILREMOTE_HAS_PIPEWIRE=1)
   target_link_libraries(tailremote PRIVATE PkgConfig::PIPEWIRE)
 endif()
+if(X264_FOUND)
+  target_sources(tailremote PRIVATE src/encoder/tr_encoder_x264.c)
+  target_include_directories(tailremote PRIVATE ${X264_INCLUDE_DIRS})
+  target_compile_definitions(tailremote PRIVATE TAILREMOTE_HAS_X264=1)
+endif()
 
 include(CTest)
 if(BUILD_TESTING)
@@ -343,6 +350,22 @@ if(BUILD_TESTING)
   target_compile_definitions(test_vaapi_hevc_geom PRIVATE _GNU_SOURCE)
   target_compile_options(test_vaapi_hevc_geom PRIVATE -Wall -Wextra -Werror)
   add_test(NAME test_vaapi_hevc_geom COMMAND test_vaapi_hevc_geom)
+
+  if(X264_FOUND)
+    add_executable(test_x264_fallback
+      tests/test_x264_fallback.c
+      src/encoder/tr_encoder_x264.c
+    )
+    target_include_directories(test_x264_fallback PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/include"
+      ${X264_INCLUDE_DIRS}
+    )
+    target_compile_definitions(test_x264_fallback PRIVATE _GNU_SOURCE)
+    target_compile_options(test_x264_fallback PRIVATE -Wall -Wextra -Werror)
+    target_link_libraries(test_x264_fallback PRIVATE dl)
+    add_test(NAME test_x264_fallback COMMAND test_x264_fallback)
+    set_tests_properties(test_x264_fallback PROPERTIES SKIP_RETURN_CODE 77)
+  endif()
 
   add_executable(tailhttp_test_host
     tests/tailhttp_test_host.c
