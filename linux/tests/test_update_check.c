@@ -89,9 +89,9 @@ static void test_manifest_parsing(void) {
         "  \"version\": \"2.2.0\","
         "  \"notes\": \"Linux update notifications and bug fixes.\","
         "  \"platforms\": {"
-        "    \"linux-arch-x86_64\": {"
+        "    \"linux-arch-" TR_UPDATE_PKG_ARCH "\": {"
         "      \"version\": \"2.2.0\","
-        "      \"urls\": [\"https://github.com/LewisOrton/tailremote/releases/download/v2.2.0/tailremote-2.2.0-1-x86_64.pkg.tar.zst\"],"
+        "      \"urls\": [\"https://github.com/LewisOrton/tailremote/releases/download/v2.2.0/tailremote-2.2.0-1-" TR_UPDATE_PKG_ARCH ".pkg.tar.zst\"],"
         "      \"sha256\": \"0123456789abcdef\""
         "    }"
         "  }"
@@ -102,7 +102,7 @@ static void test_manifest_parsing(void) {
     CHECK(strcmp(info.latest, "2.2.0") == 0);
     CHECK(strcmp(info.notes, "Linux update notifications and bug fixes.") == 0);
     CHECK(strcmp(info.release_url, "https://github.com/LewisOrton/tailremote/releases/tag/v2.2.0") == 0);
-    CHECK(strcmp(info.pkg_url, "https://github.com/LewisOrton/tailremote/releases/download/v2.2.0/tailremote-2.2.0-1-x86_64.pkg.tar.zst") == 0);
+    CHECK(strcmp(info.pkg_url, "https://github.com/LewisOrton/tailremote/releases/download/v2.2.0/tailremote-2.2.0-1-" TR_UPDATE_PKG_ARCH ".pkg.tar.zst") == 0);
 
     /* Up-to-date and downgrade cases */
     CHECK(tr_update_parse_manifest(full_json, strlen(full_json), "2.2.0", &info));
@@ -122,7 +122,7 @@ static void test_manifest_parsing(void) {
 
     /* Platform-specific version overrides top-level version */
     const char *plat_override =
-        "{\"version\":\"2.1.0\",\"platforms\":{\"linux-arch-x86_64\":{\"version\":\"2.2.3\"}}}";
+        "{\"version\":\"2.1.0\",\"platforms\":{\"linux-arch-" TR_UPDATE_PKG_ARCH "\":{\"version\":\"2.2.3\"}}}";
     CHECK(tr_update_parse_manifest(plat_override, strlen(plat_override), "2.1.0", &info));
     CHECK(info.available == true);
     CHECK(strcmp(info.latest, "2.2.3") == 0);
@@ -149,9 +149,9 @@ static void test_command_formatting(void) {
     /* Trusted GitHub pkg URL is preserved and single-quoted */
     CHECK(tr_update_format_command(
         "2.2.0",
-        "https://github.com/LewisOrton/tailremote/releases/download/v2.2.0/tailremote-2.2.0-1-x86_64.pkg.tar.zst?download=1",
+        "https://github.com/LewisOrton/tailremote/releases/download/v2.2.0/tailremote-2.2.0-1-" TR_UPDATE_PKG_ARCH ".pkg.tar.zst?download=1",
         cmd, sizeof(cmd)));
-    CHECK(strstr(cmd, "sudo pacman -U 'https://github.com/LewisOrton/tailremote/releases/download/v2.2.0/tailremote-2.2.0-1-x86_64.pkg.tar.zst?download=1'") != NULL);
+    CHECK(strstr(cmd, "sudo pacman -U 'https://github.com/LewisOrton/tailremote/releases/download/v2.2.0/tailremote-2.2.0-1-" TR_UPDATE_PKG_ARCH ".pkg.tar.zst?download=1'") != NULL);
     CHECK(strstr(cmd, "systemctl --user restart tailremote-host.service") != NULL);
 
     /* Single quote in pkg URL is rejected and falls back to canonical GitHub URL */
@@ -161,7 +161,7 @@ static void test_command_formatting(void) {
         "https://github.com/LewisOrton/tailremote/releases/download/v2.2.0/a'b.pkg.tar.zst",
         cmd, sizeof(cmd)));
     CHECK(strstr(cmd, "a'b") == NULL);
-    CHECK(strstr(cmd, "'https://github.com/LewisOrton/tailremote/releases/download/v2.2.0/tailremote-2.2.0-1-x86_64.pkg.tar.zst'") != NULL);
+    CHECK(strstr(cmd, "'https://github.com/LewisOrton/tailremote/releases/download/v2.2.0/tailremote-2.2.0-1-" TR_UPDATE_PKG_ARCH ".pkg.tar.zst'") != NULL);
 
     /* Untrusted / shell-injection pkg URL falls back to canonical GitHub URL */
     CHECK(tr_update_format_command(
@@ -169,7 +169,7 @@ static void test_command_formatting(void) {
         "https://evil.example.com/pkg;rm -rf /",
         cmd, sizeof(cmd)));
     CHECK(strstr(cmd, "evil.example.com") == NULL);
-    CHECK(strstr(cmd, "'https://github.com/LewisOrton/tailremote/releases/download/v2.2.0/tailremote-2.2.0-1-x86_64.pkg.tar.zst'") != NULL);
+    CHECK(strstr(cmd, "'https://github.com/LewisOrton/tailremote/releases/download/v2.2.0/tailremote-2.2.0-1-" TR_UPDATE_PKG_ARCH ".pkg.tar.zst'") != NULL);
 
     /* Invalid version fails */
     CHECK(!tr_update_format_command("2.2.0;id", NULL, cmd, sizeof(cmd)));

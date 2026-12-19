@@ -190,7 +190,7 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed \
             cmake ninja pkgconf wayland wayland-protocols libpipewire \
-            curl openssl bzip2 tar python
+            curl openssl bzip2 tar python x264
 
       - name: Build and test Linux host
         run: |
